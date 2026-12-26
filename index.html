@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' https://i.ytimg.com blob: data:;connect-src 'self' https://i.ytimg.com https://wsrv.nl https://api.allorigins.win">
+<title>YouTube Thumbnail Downloader</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="maskable.png">
+<style>
+:root{--c:#D97757;--ink:#2b1d18;--soft:#D9775714;color-scheme:light}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#fff;color:var(--ink);font-family:system-ui,-apple-system,Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+main{height:100%;max-width:500px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.4vh,20px);padding:calc(env(safe-area-inset-top) + 2vh) 18px calc(env(safe-area-inset-bottom) + 12px)}
+header{display:flex;align-items:center;gap:10px}
+header img{width:40px;height:40px}
+h1{font-size:clamp(15px,4.6vw,20px);letter-spacing:-.01em;white-space:nowrap}
+form{width:100%;display:flex;flex-direction:column;gap:10px}
+.box{display:flex;align-items:center;height:54px;border:2px solid var(--c);border-radius:27px;padding:0 6px 0 20px;transition:box-shadow .2s}
+.box:focus-within{box-shadow:0 0 0 5px var(--soft)}
+input{flex:1;min-width:0;border:0;outline:0;font:16px system-ui;color:var(--ink);background:none;-webkit-user-select:text;user-select:text}
+button{font:600 16px system-ui;border:0;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:active:not(:disabled){transform:scale(.98)}
+#paste{height:40px;padding:0 16px;border-radius:20px;background:var(--soft);color:var(--c);font-size:14px}
+.main{height:52px;width:100%;border-radius:16px;background:var(--c);color:#fff}
+#view{width:min(100%,calc((100vh - 310px)*1.7778));width:min(100%,calc((100dvh - 310px)*1.7778));aspect-ratio:16/9;flex:none;border-radius:18px;background:var(--soft);display:grid;place-items:center;overflow:hidden;position:relative}
+#view>*{grid-area:1/1}
+#ph{width:64px;border-radius:16px;opacity:.35}
+#thumb{width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .35s}
+.has #thumb{opacity:1;pointer-events:auto}.has #ph{display:none}
+.load::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#D9775740 50%,transparent 70%);animation:s 1s linear infinite}
+@keyframes s{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#dl{position:relative;overflow:hidden;background:#fff;color:var(--c);border:2px solid var(--c);display:flex;align-items:center;justify-content:center;gap:10px}
+#dl>*{position:relative;z-index:1}
+#dl i{position:absolute;inset:0;background:var(--c);transform:scaleX(0);transform-origin:left;z-index:0}
+#dl.busy{color:var(--ink);opacity:1}#dl.busy i{opacity:.3;animation:f 2.5s cubic-bezier(.1,.7,.3,1) forwards}
+#dl.done{color:#fff;opacity:1}#dl.done i{transform:none}
+@keyframes f{to{transform:scaleX(.92)}}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.busy .a{animation:b .6s ease-in-out infinite alternate}
+@keyframes b{from{transform:translateY(-3px)}to{transform:translateY(2px)}}
+#msg{min-height:20px;font-size:14px;text-align:center;color:var(--c);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<main>
+<header><img src="logo.png" alt=""><h1>YouTube Thumbnail Downloader</h1></header>
+<form id="form" novalidate>
+<div class="box"><input id="url" type="url" inputmode="url" placeholder="Paste YouTube link" aria-label="YouTube link" autocomplete="off" spellcheck="false"><button type="button" id="paste">Paste</button></div>
+<button class="main" id="get">Get Thumbnail</button>
+</form>
+<div id="view"><img id="ph" src="logo.png" alt=""><img id="thumb" alt="Video thumbnail"></div>
+<button class="main" id="dl" type="button" disabled><i></i><svg viewBox="0 0 24 24"><g class="a"><path d="M12 3v11M7 10l5 5 5-5"/></g><path d="M5 20h14"/></svg><span>Download Thumbnail</span></button>
+<p id="msg" role="status"></p>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),url=$("url"),view=$("view"),img=$("thumb"),dl=$("dl"),label=dl.querySelector("span"),msg=$("msg");
+let cur=null,job=0;
+const say=t=>msg.textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function videoId(text){
+  const m=text.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be)\/\S+/i);
+  if(!m)return null;
+  try{
+    const u=new URL(/^https?:/i.test(m[0])?m[0]:"https://"+m[0]);
+    const h=u.hostname.toLowerCase(),p=u.pathname.split("/").filter(Boolean);
+    let id=null;
+    if(h==="youtu.be")id=p[0];
+    else if(/(^|\.)youtube(-nocookie)?\.com$/.test(h))
+      id=u.searchParams.get("v")||(["shorts","embed","live","v"].includes(p[0])?p[1]:null);
+    return /^[\w-]{11}$/.test(id||"")?id:null;
+  }catch{return null}
+}
+
+const probe=src=>new Promise(res=>{
+  const i=new Image();
+  i.onload=()=>res(i.naturalWidth>120);
+  i.onerror=()=>res(false);
+  i.src=src;
+});
+
+function reset(){
+  job++;cur=null;dl.disabled=true;dl.className="main";
+  label.textContent="Download Thumbnail";
+  view.classList.remove("has","load");img.removeAttribute("src");say("");
+}
+
+async function get(){
+  reset();
+  const id=videoId(url.value.trim()),my=job;
+  if(!id){say("Paste a valid YouTube video link");return}
+  url.blur();view.classList.add("load");
+  for(const q of["maxresdefault","hq720","sddefault","hqdefault"]){
+    const src=`https://i.ytimg.com/vi/${id}/${q}.jpg`;
+    const ok=await probe(src);
+    if(my!==job)return;
+    if(ok){
+      img.src=src;cur={id,src};dl.disabled=false;
+      view.classList.remove("load");view.classList.add("has");return;
+    }
+  }
+  view.classList.remove("load");
+  say(navigator.onLine?"Thumbnail not found. Check the link":"No internet connection");
+}
+
+async function blobOf(src){
+  const bare=src.replace("https://","");
+  for(const u of[src,"https://wsrv.nl/?url="+encodeURIComponent(bare),"https://api.allorigins.win/raw?url="+encodeURIComponent(src)]){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+    try{
+      const r=await fetch(u,{signal:c.signal,referrerPolicy:"no-referrer"});
+      if(r.ok){const b=await r.blob();if(b.type.startsWith("image/"))return b}
+    }catch{}finally{clearTimeout(t)}
+  }
+  throw new Error("blocked");
+}
+
+async function download(){
+  if(!cur||dl.classList.contains("busy"))return;
+  const {id,src}=cur,my=job;
+  dl.classList.remove("done");dl.classList.add("busy");label.textContent="Downloading";say("");
+  try{
+    const [b]=await Promise.all([blobOf(src),wait(700)]);
+    if(my!==job)return;
+    const a=document.createElement("a"),o=URL.createObjectURL(b);
+    a.href=o;a.download=`thumbnail-${id}.jpg`;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(o),60000);
+    dl.classList.replace("busy","done");label.textContent="Saved";
+  }catch{
+    if(my!==job)return;
+    dl.classList.remove("busy");say("Press and hold the image, then save it");
+  }
+  await wait(2200);
+  if(my!==job||dl.classList.contains("busy"))return;
+  dl.classList.remove("done");label.textContent="Download Thumbnail";
+}
+
+$("form").onsubmit=e=>{e.preventDefault();get()};
+dl.onclick=download;
+url.oninput=()=>{if(!url.value)reset()};
+url.onpaste=()=>setTimeout(get);
+url.onfocus=()=>url.select();
+$("paste").onclick=async()=>{
+  try{url.value=await navigator.clipboard.readText();get()}
+  catch{url.focus();say("Press and hold the box to paste")}
+};
+for(const ev of["gesturestart","dblclick"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener("contextmenu",e=>{if(e.target!==img&&e.target!==url)e.preventDefault()});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
