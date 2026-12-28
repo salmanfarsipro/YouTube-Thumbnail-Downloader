@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'unsafe-inline';style-src 'unsafe-inline';img-src 'self' https://i.ytimg.com blob: data:;connect-src 'self' https://i.ytimg.com https://wsrv.nl https://api.allorigins.win">
+<title>YouTube Thumbnail Downloader</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="maskable.png">
+<style>
+:root{--c:#D97757;--ink:#2b1d18;--soft:#D9775714;color-scheme:light}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+::selection{background:#D977574d}
+:focus:not(:focus-visible){outline:none}
+input{caret-color:var(--c)}
+html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#fff;color:var(--ink);font-family:system-ui,-apple-system,Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+main{height:100%;max-width:500px;margin:auto;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,2.4vh,20px);padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 3vh)}
+header{margin-top:auto;display:flex;align-items:center;gap:10px}
+header img{width:40px;height:40px}
+h1{font-size:clamp(15px,4.6vw,20px);letter-spacing:-.01em;white-space:nowrap}
+form{width:100%;display:flex;flex-direction:column;gap:10px}
+.box{display:flex;align-items:center;height:54px;border:2px solid var(--c);border-radius:27px;padding:0 6px 0 20px;transition:box-shadow .2s}
+.box:focus-within{box-shadow:0 0 0 5px var(--soft)}
+input{flex:1;min-width:0;border:0;outline:0;font:16px system-ui;color:var(--ink);background:none;-webkit-user-select:text;user-select:text}
+button{font:600 16px system-ui;border:0;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button:active:not(:disabled){transform:scale(.98)}
+#paste{height:40px;padding:0 16px;border-radius:20px;background:var(--soft);color:var(--c);font-size:14px}
+.main{height:52px;width:100%;border-radius:16px;background:var(--c);color:#fff}
+#view{width:min(100%,calc((100vh - 390px)*1.7778));width:min(100%,calc((100dvh - 390px)*1.7778));aspect-ratio:16/9;flex:none;border-radius:18px;background:var(--soft);display:grid;place-items:center;overflow:hidden;position:relative}
+#view>*{grid-area:1/1}
+#ph{width:64px;border-radius:16px;opacity:.35}
+#thumb{width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .35s}
+.has #thumb{opacity:1;pointer-events:auto}.has #ph{display:none}
+.load::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#D9775740 50%,transparent 70%);animation:s 1s linear infinite}
+@keyframes s{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#thumb{-webkit-touch-callout:default}#thumb:not([src]){visibility:hidden;transition:none}
+#get.wait::before{content:"";display:inline-block;width:16px;height:16px;margin-right:10px;vertical-align:-2px;border:2.5px solid #fff6;border-top-color:#fff;border-radius:50%;animation:r .7s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+@property --x{syntax:'<length>';inherits:true;initial-value:0px}
+#dl{--p:0;position:relative;overflow:hidden;height:56px;flex:none;background:#fff;color:var(--c);border:2px solid var(--c);transition:--p .15s linear,transform .15s;animation:flow 1.1s linear infinite paused}
+#dl.busy{animation-play-state:running}
+#dl.done{animation:flow 1.1s linear infinite,pop .45s ease-out}
+@keyframes flow{to{--x:120px}}@keyframes pop{50%{transform:scale(1.035)}}
+.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px}
+.liq{position:absolute;inset:0;pointer-events:none;--y:calc(52px - var(--p)*62px);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70'%3E%3Cpath d='M0 5Q30-5 60 5T120 5V70H0Z'/%3E%3C/svg%3E") repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70'%3E%3Cpath d='M0 5Q30-5 60 5T120 5V70H0Z'/%3E%3C/svg%3E") repeat-x;-webkit-mask-size:120px 70px;mask-size:120px 70px;-webkit-mask-position:var(--x) var(--y);mask-position:var(--x) var(--y)}
+.back{background:var(--c);opacity:.35;--y:calc(52px - var(--p)*70px);-webkit-mask-position:calc(40px - var(--x)) var(--y);mask-position:calc(40px - var(--x)) var(--y)}
+.front{color:#fff;background:radial-gradient(circle,#fff7 1.5px,#0000 2.5px) 0 calc(var(--x)*-1)/37px 30px,linear-gradient(#E58A69,#C9643F)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ck,.done .dn{display:none}.done .ck{display:inline}
+.busy .a{animation:b .5s ease-in-out infinite alternate}
+@keyframes b{from{transform:translateY(-3px)}to{transform:translateY(2px)}}
+#msg{min-height:20px;font-size:14px;text-align:center;color:var(--c);font-weight:600}
+.ad{position:relative;flex:none;width:100%;aspect-ratio:32/5;border-radius:12px;overflow:hidden;background:var(--soft);pointer-events:none}
+.ad span{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;letter-spacing:.2em;color:#8F8582}
+.ad img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#fff}
+.ad img.go{transition:transform .45s ease}
+#pop{position:fixed;inset:0;margin:auto;border:0;background:none;overflow:visible;height:fit-content;width:min(86vw,360px,calc((100dvh - 180px)*.8));max-width:none;max-height:none}
+#pop[open]{display:flex;flex-direction:column;gap:12px}
+#pop::backdrop{background:#000b}
+#popX{align-self:flex-end;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#0009;color:#fff;font-size:20px;opacity:1}
+#popImg{aspect-ratio:4/5;border-radius:18px;overflow:hidden;outline:0;background:#fff}
+#popImg img{width:100%;height:100%;object-fit:cover}
+#popGo{display:grid;place-items:center;height:52px;border-radius:14px;background:var(--c);color:#fff;font-size:18px;font-weight:600;text-decoration:none}
+#popGo[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="ad" id="ad" aria-label="Advertisement"><span>AD</span></div>
+<header><img src="logo.png" alt=""><h1>YouTube Thumbnail Downloader</h1></header>
+<form id="form" novalidate>
+<div class="box"><input id="url" type="url" inputmode="url" placeholder="Paste YouTube link" aria-label="YouTube link" autocomplete="off" spellcheck="false"><button type="button" id="paste">Paste</button></div>
+<button class="main" id="get">Get Thumbnail</button>
+</form>
+<div id="view"><img id="ph" src="logo.png" alt=""><img id="thumb" alt="Video thumbnail"></div>
+<button class="main" id="dl" type="button" disabled aria-label="Download Thumbnail"><span class="face"><svg viewBox="0 0 24 24"><g class="dn"><path class="a" d="M12 3v11M7 10l5 5 5-5"/><path d="M5 20h14"/></g><path class="ck" d="M5 12.5l5 5 9-10"/></svg><span class="t">Download Thumbnail</span></span><span class="liq back" aria-hidden="true"></span><span class="liq front" aria-hidden="true"><span class="face"><svg viewBox="0 0 24 24"><g class="dn"><path class="a" d="M12 3v11M7 10l5 5 5-5"/><path d="M5 20h14"/></g><path class="ck" d="M5 12.5l5 5 9-10"/></svg><span class="t">Download Thumbnail</span></span></span></button>
+<p id="msg" role="status"></p>
+</main>
+<dialog id="pop" aria-label="Advertisement"><button type="button" id="popX" aria-label="Close" disabled></button><div id="popImg" tabindex="-1" autofocus></div><a id="popGo" target="_blank" rel="noopener noreferrer" hidden>Visit</a></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),url=$("url"),view=$("view"),img=$("thumb"),dl=$("dl"),labels=dl.querySelectorAll(".t"),btn=$("get"),msg=$("msg");
+let cur=null,job=0,pending=null;
+const setLabel=t=>labels.forEach(l=>l.textContent=t),setP=v=>dl.style.setProperty("--p",v);
+const busy=on=>{btn.classList.toggle("wait",on);btn.textContent=on?"Loading":"Get Thumbnail"};
+const say=t=>msg.textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+function videoId(text){
+  const m=text.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be)\/\S+/i);
+  if(!m)return null;
+  try{
+    const u=new URL(/^https?:/i.test(m[0])?m[0]:"https://"+m[0]);
+    const h=u.hostname.toLowerCase(),p=u.pathname.split("/").filter(Boolean);
+    let id=null;
+    if(h==="youtu.be")id=p[0];
+    else if(/(^|\.)youtube(-nocookie)?\.com$/.test(h))
+      id=u.searchParams.get("v")||(["shorts","embed","live","v"].includes(p[0])?p[1]:null);
+    return /^[\w-]{11}$/.test(id||"")?id:null;
+  }catch{return null}
+}
+
+const probe=src=>new Promise(res=>{
+  const i=new Image();
+  i.onload=()=>res(i.naturalWidth>120);
+  i.onerror=()=>res(false);
+  i.src=src;
+});
+
+function reset(){
+  job++;cur=null;pending=null;busy(false);setP(0);dl.disabled=true;dl.className="main";
+  setLabel("Download Thumbnail");
+  view.classList.remove("has","load");img.removeAttribute("src");say("");
+}
+
+async function get(){
+  const id=videoId(url.value.trim());
+  url.blur();
+  if(id&&(id===pending||cur?.id===id))return;
+  reset();
+  const my=job;
+  if(!id){say("Paste a valid YouTube video link");return}
+  pending=id;busy(true);view.classList.add("load");
+  const settle=wait(700);
+  let src=null;
+  for(const q of["maxresdefault","hq720","sddefault","hqdefault"]){
+    const s=`https://i.ytimg.com/vi/${id}/${q}.jpg`;
+    const ok=await probe(s);
+    if(my!==job)return;
+    if(ok){src=s;break}
+  }
+  await settle;
+  if(my!==job)return;
+  pending=null;busy(false);view.classList.remove("load");
+  if(!src){say(navigator.onLine?"Thumbnail not found. Check the link":"No internet connection");return}
+  img.src=src;cur={id,src};dl.disabled=false;view.classList.add("has");
+}
+
+async function blobOf(src,step){
+  const bare=src.replace("https://","");
+  for(const u of[src,"https://wsrv.nl/?q=100&url="+encodeURIComponent(bare),"https://api.allorigins.win/raw?url="+encodeURIComponent(src)]){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+    try{
+      const r=await fetch(u,{signal:c.signal,referrerPolicy:"no-referrer"}),type=r.headers.get("content-type")||"";
+      if(r.ok&&type.startsWith("image/")){
+        const total=+r.headers.get("content-length"),parts=[],rd=r.body.getReader();
+        for(let got=0;;){
+          const{done,value}=await rd.read();
+          if(done)break;
+          parts.push(value);got+=value.length;
+          if(total)step(Math.min(1,got/total));
+        }
+        return new Blob(parts,{type});
+      }
+    }catch{}finally{clearTimeout(t)}
+  }
+  throw new Error("blocked");
+}
+
+async function download(){
+  if(!cur||dl.classList.contains("busy"))return;
+  const {id,src}=cur,my=job;
+  dl.classList.remove("done");dl.classList.add("busy");say("");
+  let real=0,blob=null,fail=false;
+  blobOf(src,v=>real=v).then(b=>blob=b,()=>fail=true);
+  const t0=Date.now();
+  for(let p=0;p<1;){
+    await wait(30);
+    if(my!==job)return;
+    if(fail){dl.classList.remove("busy");setP(0);setLabel("Download Thumbnail");say("Press and hold the image, then save it");return}
+    p=Math.max(p,Math.min((Date.now()-t0)/1600,blob?1:.1+.8*real));
+    setP(p);setLabel(`Downloading ${Math.round(p*100)}%`);
+  }
+  const a=document.createElement("a"),o=URL.createObjectURL(blob);
+  a.href=o;a.download=`thumbnail-${id}.jpg`;
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(o),60000);
+  dl.classList.replace("busy","done");setLabel("Saved");
+  await wait(2200);
+  if(my!==job||dl.classList.contains("busy"))return;
+  dl.classList.remove("done");setLabel("Download Thumbnail");setP(0);
+}
+
+$("form").onsubmit=e=>{e.preventDefault();get()};
+dl.onclick=download;
+url.oninput=()=>{if(!url.value)reset()};
+$("paste").onclick=async()=>{
+  try{url.value=(await navigator.clipboard.readText()).trim();url.value?say(""):reset()}
+  catch{url.focus();say("Press and hold the box to paste")}
+};
+document.addEventListener("touchmove",e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
+addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false});
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&["+","-","=","0"].includes(e.key))e.preventDefault()});
+for(const ev of["gesturestart","gesturechange","dblclick"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+document.addEventListener("contextmenu",e=>{if(e.target!==img&&e.target!==url)e.preventDefault()});
+(()=>{
+const $=q=>document.querySelector(q);
+/* ---------- বিজ্ঞাপন: তথ্য আসে ads.json থেকে, যা অ্যাডমিন প্যানেল লেখে ---------- */
+const AD_MS = 4000, MAX_BANNERS = 25;
+const ADS_KEY = 'yt_ads:' + location.pathname.replace(/[^/]*$/, '');
+var popupOpen = false;
+let popupDone = false, banners = [], adAt = -1, adImg = null, adTimer = 0, adRun = 0;
+
+const safeSrc = p => typeof p === 'string' && /^ads\/[\w-]+\.(webp|jpe?g|png)$/i.test(p);
+const webLink = v => { try { const u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } };
+function readAds(d) {
+  const list = d && Array.isArray(d.banners) ? d.banners.map(b => b && b.src).filter(safeSrc).slice(0, MAX_BANNERS) : [];
+  const p = d && d.popup && safeSrc(d.popup.src) ? { src: d.popup.src, link: String(d.popup.link || '') } : null;
+  return { banners: list, popup: p };
+}
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.alt = ''; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+/* চিকন ব্যানার: একটা হলে স্থির, বেশি হলে ৪ সেকেন্ড পর পর সোয়াইপ */
+async function nextBanner(run) {
+  for (let tries = 0; tries < banners.length; tries++) {
+    adAt = (adAt + 1) % banners.length;
+    let img;
+    try { img = await loadImg(banners[adAt]); } catch { continue; }
+    if (run !== adRun) return;
+    const old = adImg;
+    adImg = img;
+    if (!old) { $('#ad').append(img); return; }
+    img.style.transform = 'translateX(100%)';
+    $('#ad').append(img);
+    img.getBoundingClientRect();
+    img.className = old.className = 'go';
+    img.style.transform = 'translateX(0)';
+    old.style.transform = 'translateX(-100%)';
+    setTimeout(() => old.remove(), 600);
+    return;
+  }
+}
+function setBanners(list) {
+  if (list.join() === banners.join() && (adImg || !list.length)) return;
+  const run = ++adRun;
+  banners = list; adAt = -1; adImg = null;
+  clearInterval(adTimer);
+  $('#ad').querySelectorAll('img').forEach(i => i.remove());
+  if (!banners.length) return;
+  nextBanner(run);
+  if (banners.length > 1) adTimer = setInterval(() => { if (!document.hidden) nextBanner(run); }, AD_MS);
+}
+
+/* বড় অ্যাড: অ্যাপ খোলার পর একবার। ১, ২, ৩ গোনার পর ক্রস */
+async function showPopup(p, since) {
+  if (popupDone || !p || !navigator.onLine) return;
+  let img;
+  try { img = await loadImg(p.src); } catch { return; }
+  if (popupDone || performance.now() - since > 10000) return;
+  popupDone = popupOpen = true;
+  const x = $('#popX'), go = $('#popGo'), link = webLink(p.link);
+  $('#popImg').replaceChildren(img);
+  go.hidden = !link;
+  if (link) go.href = link;
+  x.disabled = true;
+  x.textContent = 1;
+  $('#pop').showModal();
+  let n = 1;
+  const count = setInterval(() => {
+    if (++n <= 3) { x.textContent = n; return; }
+    clearInterval(count);
+    x.disabled = false;
+    x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  }, 1000);
+}
+$('#popX').addEventListener('click', () => { popupOpen = false; $('#pop').close(); });
+
+async function fetchAds() {
+  const r = await fetch('ads.json?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json();
+  try { localStorage.setItem(ADS_KEY, JSON.stringify(d)); } catch {}
+  return readAds(d);
+}
+const refreshBanners = () => fetchAds().then(a => setBanners(a.banners)).catch(() => {});
+(function startAds() {
+  const since = performance.now();
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(ADS_KEY)); } catch {}
+  const old = readAds(kept);
+  setBanners(old.banners);
+  const fresh = fetchAds().then(a => { setBanners(a.banners); return a; });
+  const wait = new Promise(r => setTimeout(r, 3000));
+  Promise.race([fresh, wait]).then(a => a || (old.popup ? old : fresh)).catch(() => old).then(a => showPopup(a.popup, since));
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBanners(); });
+addEventListener('online', refreshBanners);
+
+$("#pop").addEventListener("cancel",e=>e.preventDefault());
+})();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
